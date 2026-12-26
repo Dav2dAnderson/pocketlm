@@ -1,0 +1,36 @@
+# Byte-compiled / virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+myenv/
+.venv/
+venv/
+env/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Database & local data
+db.sqlite3
+db.sqlite3-journal
+media/
+documents/
+
+# Static & build artifacts
+staticfiles/
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.coverage
+
+# Editors & OS
+.vscode/
+.idea/
+*.swp
+*~
+Thumbs.db
+desktop.ini
+.DS_Store
