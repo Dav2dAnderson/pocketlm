@@ -11,6 +11,7 @@ from .services import (
     OllamaServiceError,
     ask_ollama_from_context,
     get_relevant_context,
+    is_corrupted_output,
     process_document,
 )
 
@@ -57,8 +58,56 @@ class OllamaServiceErrorTests(SimpleTestCase):
         self.assertTrue(answer.truncated)
         self.assertEqual(post.call_args.kwargs["timeout"], 180)
         self.assertEqual(
-            post.call_args.kwargs["json"]["options"]["num_predict"], 1000
+            post.call_args.kwargs["json"]["options"],
+            {
+                "temperature": 0.0,
+                "top_p": 0.85,
+                "repeat_penalty": 1.15,
+                "num_ctx": 8192,
+                "num_predict": 512,
+                "seed": 42,
+            },
         )
+
+    @patch("main.services.requests.post")
+    def test_corrupted_generation_is_retried_with_rotating_seeds(self, post):
+        first_response = Mock()
+        first_response.json.return_value = {
+            "message": {"content": "The answer is forty two. " * 3}
+        }
+        second_response = Mock()
+        second_response.json.return_value = {
+            "message": {"content": "The document gives the answer as forty two."}
+        }
+        post.side_effect = [first_response, second_response]
+
+        answer = ask_ollama_from_context("context", "question")
+
+        self.assertEqual(answer.content, "The document gives the answer as forty two.")
+        self.assertEqual(post.call_count, 2)
+        self.assertEqual(
+            [
+                call.kwargs["json"]["options"]["seed"]
+                for call in post.call_args_list
+            ],
+            [42, 43],
+        )
+
+    @patch("main.services.requests.post")
+    def test_corrupted_generations_return_fallback_after_two_retries(self, post):
+        response = Mock()
+        response.json.return_value = {
+            "message": {"content": "Привет, document answer."}
+        }
+        post.return_value = response
+
+        answer = ask_ollama_from_context("context", "question")
+
+        self.assertEqual(
+            answer.content,
+            "The model could not generate a reliable response. Please try again.",
+        )
+        self.assertEqual(post.call_count, 3)
 
 
 class DocumentProcessingTests(SimpleTestCase):
@@ -148,3 +197,24 @@ class ContextSelectionTests(SimpleTestCase):
         self.assertIn("400", context)
         self.assertLess(context.index("503"), context.index("504"))
         self.assertLess(context.index("504"), context.index("400"))
+
+
+class OutputCorruptionTests(SimpleTestCase):
+    def test_clean_output_is_not_corrupted(self):
+        self.assertFalse(
+            is_corrupted_output("The report lists three supported options.")
+        )
+
+    def test_empty_and_too_short_output_is_corrupted(self):
+        self.assertTrue(is_corrupted_output(""))
+        self.assertTrue(is_corrupted_output("OK"))
+
+    def test_repeated_phrase_loop_is_corrupted(self):
+        self.assertTrue(
+            is_corrupted_output("The answer is forty two. " * 3)
+        )
+
+    def test_cyrillic_leaking_into_english_output_is_corrupted(self):
+        self.assertTrue(
+            is_corrupted_output("The document says Привет in this section.")
+        )

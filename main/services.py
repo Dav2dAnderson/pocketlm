@@ -1,6 +1,7 @@
 import os
 import re
 import time
+import unicodedata
 import requests
 import pypdf
 
@@ -80,6 +81,40 @@ def process_document(document_instance):
 
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5:1.5b")
+OLLAMA_MAX_RETRIES = 2
+OLLAMA_INITIAL_SEED = 42
+OLLAMA_FALLBACK_MESSAGE = (
+    "The model could not generate a reliable response. Please try again."
+)
+
+
+def is_corrupted_output(text: str) -> bool:
+    normalized_text = text.strip()
+    if len(normalized_text) < 3:
+        return True
+
+    for character in normalized_text:
+        if unicodedata.category(character).startswith("L"):
+            character_name = unicodedata.name(character, "")
+            if not character_name.startswith("LATIN"):
+                return True
+
+    words = re.findall(r"[^\W_]+(?:['’][^\W_]+)?", normalized_text.casefold())
+    for ngram_size in range(1, min(65, len(words) // 3 + 1)):
+        minimum_repetitions = 4 if ngram_size == 1 else 3
+        for start in range(len(words) - ngram_size * minimum_repetitions + 1):
+            ngram = words[start : start + ngram_size]
+            repetitions = 1
+            next_start = start + ngram_size
+            next_ngram = words[next_start : next_start + ngram_size]
+            while len(next_ngram) == ngram_size and next_ngram == ngram:
+                repetitions += 1
+                next_start += ngram_size
+                next_ngram = words[next_start : next_start + ngram_size]
+            if repetitions >= minimum_repetitions:
+                return True
+
+    return False
 
 
 def get_relevant_context(document, user_question: str, max_chars: int = 12000) -> str:
@@ -156,17 +191,18 @@ def ask_ollama_from_context(
     """
     Lokal Ollama serveriga (/api/chat) so'rov yuborib, kontekst asosida javob qaytaradi.
     """
-    system_prompt = (
-        "Sen PocketLM - minimalistik o'quv yordamchisisan. " 
-        "FAQAT taqdim etilgan HUJJAT KONTEKSTI asosida javob ber. "
-        "Agar javob kontekstda bo'lmasa, o'zingdan to'qima va "
-        "'Yuklangan hujjatda bu haqida ma'lumot topilmadi' deb javob ber. "
-        "Agar savol bir nechta qism yoki HTTP status kodlarini so'rasa, "
-        "kontekstda bor qismlarni javob ber va yetishmayotgan qismlar "
-        "kontekstda yo'qligini aniq ayt. Status kodlari yoki bo'limlarni "
-        "taxmin qilma. "
-        "Javobing qisqa, aniq va tushunarli bo'lsin."
-    )
+    system_prompt = ("""You are PocketLM, a strict document-grounded question-answering assistant.
+        Answer the user's question using ONLY the exact facts explicitly present in the provided <context> chunks.
+
+        STRICT RULES:
+        1. NO SPECULATION OR INFERENCE: Never guess, extrapolate, or link unrelated sections together. If a specific metric, feature, or rule is not explicitly stated in the context, respond ONLY with:
+        "The provided document does not contain information about [topic]."
+        Do not add speculative explanations after stating that the information is missing.
+        2. EXACT ATTRIBUTION: Never attach a number, percentage, port, timeout, or retention window from one component to another component. Keep every metric strictly tied to the exact entity named in the text.
+        3. NO OUTSIDE KNOWLEDGE: Do not define technical terms (such as SQL types, protocols, or limits) using outside knowledge if it expands beyond or contradicts the context. Quote or paraphrase the exact wording from the context.
+        4. LANGUAGE & CLARITY: Always respond in clear, grammatical English unless explicitly asked otherwise. Never mix languages or repeat phrases.
+        5. CONCISE & DIRECT: Answer directly without filler introductions. Use short bullet points when comparing multiple items or listing exact thresholds.""")
+
     user_prompt = (
         f"Hujjat konteksti: \n{context_text}\n\n"
         f"SAVOL: {user_question}"
@@ -180,79 +216,89 @@ def ask_ollama_from_context(
         ],
         "stream": False,
         "options": {
-            "temperature": 0.2,
+            "temperature": 0.0,
+            "top_p": 0.85,
+            "repeat_penalty": 1.15,
             "num_ctx": 8192,
-            "num_predict": 1000,
+            "num_predict": 512,
+            "seed": OLLAMA_INITIAL_SEED,
         },
     }
 
-    try:
-        resp = requests.post(
-            f"{OLLAMA_BASE_URL}/api/chat",
-            json=payload,
-            timeout=180
-        )
-        resp.raise_for_status()
-        data = resp.json()
-    except requests.exceptions.ConnectionError:
-        raise OllamaServiceError(
-            "Lokal AI (Ollama) bilan ulanib bo'lmadi. "
-            "Kompyuterda Ollama ishlab turganini tekshiring (`ollama server`).",
-            code='ollama_connection_error',
-            status_code=503,
-        )
-    except requests.exceptions.Timeout:
-        raise OllamaServiceError(
-            'Lokal model javob berishga ulgurmadi (timeout). Savolni qisqartiring'
-            ' yoki modelni tekshiring.',
-            code='ollama_timeout',
-            status_code=504,
-        )
-    except requests.exceptions.HTTPError as e:
-        status_val = e.response.status_code if e.response is not None else 502
-        detail = ''
-
+    for attempt in range(OLLAMA_MAX_RETRIES + 1):
+        request_payload = {
+            **payload,
+            "options": {
+                **payload["options"],
+                "seed": OLLAMA_INITIAL_SEED + attempt,
+            },
+        }
         try:
-            detail = e.response.json().get('error', '') if e.response is not None else ''
-        except ValueError:
-            detail = e.response.text[:200] if e.response is not None else ''
-
-        if status_val == 404:
+            resp = requests.post(
+                f"{OLLAMA_BASE_URL}/api/chat",
+                json=request_payload,
+                timeout=180
+            )
+            resp.raise_for_status()
+            data = resp.json()
+        except requests.exceptions.ConnectionError:
             raise OllamaServiceError(
-                f"'{model}' modeli lokal Ollama'da topilmadi. `ollama pull {model}`"
-                ' buyrug\'ini bajaring.',
-            code='ollama_model_not_found',
-            status_code=400,
-        )
-        raise OllamaServiceError(
-            f'Ollama API HTTP xatosi ({status_val}): {detail or str(e)}',
-            code='ollama_http_error',
-            status_code=502,
-        )
-    except ValueError:
-        raise OllamaServiceError(
-            "Ollama'dan noto'g'ri JSON javob qaytdi.",
-            code='ollama_invalid_json',
-            status_code=502,
-        )
-    except Exception as e:
-        raise OllamaServiceError(
-            f'Kutilmagan lokal AI xatoligi: {str(e)}',
-            code='ollama_unknown_error',
-            status_code=500,
-        )
-    content = data.get('message', {}).get('content', '').strip()
-    if not content:
-        raise OllamaServiceError(
-            "Lokal model bo'sh javob qaytardi.",
-            code='ollama_empty_response',
-            status_code=502,
-        )
-    
-    return OllamaAnswer(
-        content=content,
-        truncated=data.get('done_reason') == 'length' or data.get('done') is False,
-    )
+                "Lokal AI (Ollama) bilan ulanib bo'lmadi. "
+                "Kompyuterda Ollama ishlab turganini tekshiring (`ollama server`).",
+                code='ollama_connection_error',
+                status_code=503,
+            )
+        except requests.exceptions.Timeout:
+            raise OllamaServiceError(
+                'Lokal model javob berishga ulgurmadi (timeout). Savolni qisqartiring'
+                ' yoki modelni tekshiring.',
+                code='ollama_timeout',
+                status_code=504,
+            )
+        except requests.exceptions.HTTPError as e:
+            status_val = e.response.status_code if e.response is not None else 502
+            detail = ''
+
+            try:
+                detail = e.response.json().get('error', '') if e.response is not None else ''
+            except ValueError:
+                detail = e.response.text[:200] if e.response is not None else ''
+
+            if status_val == 404:
+                raise OllamaServiceError(
+                    f"'{model}' modeli lokal Ollama'da topilmadi. `ollama pull {model}`"
+                    ' buyrug\'ini bajaring.',
+                    code='ollama_model_not_found',
+                    status_code=400,
+                )
+            raise OllamaServiceError(
+                f'Ollama API HTTP xatosi ({status_val}): {detail or str(e)}',
+                code='ollama_http_error',
+                status_code=502,
+            )
+        except ValueError:
+            raise OllamaServiceError(
+                "Ollama'dan noto'g'ri JSON javob qaytdi.",
+                code='ollama_invalid_json',
+                status_code=502,
+            )
+        except Exception as e:
+            raise OllamaServiceError(
+                f'Kutilmagan lokal AI xatoligi: {str(e)}',
+                code='ollama_unknown_error',
+                status_code=500,
+            )
+        content = data.get('message', {}).get('content', '').strip()
+        if not is_corrupted_output(content):
+            return OllamaAnswer(
+                content=content,
+                truncated=(
+                    data.get('done_reason') == 'length'
+                    or data.get('done') is False
+                ),
+            )
+
+    return OllamaAnswer(content=OLLAMA_FALLBACK_MESSAGE)
 
 # client = genai.Client()
 
