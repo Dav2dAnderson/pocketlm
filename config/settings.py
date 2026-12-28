@@ -14,9 +14,13 @@ from pathlib import Path
 import os
 
 from dotenv import load_dotenv
+from django.core.exceptions import ImproperlyConfigured
+from django.core.management.utils import get_random_secret_key
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+ENV_FILE = BASE_DIR / ".env"    
+
 load_dotenv(BASE_DIR / ".env")
 
 POCKETLM_API_BASE_URL = os.getenv(
@@ -28,11 +32,39 @@ POCKETLM_API_BASE_URL = os.getenv(
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.getenv('SECRET_KEY')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.getenv("DEBUG", "True").lower() in ("1", "true", "yes")
+
+def load_or_create_secret_key() -> str:
+    key = os.getenv("SECRET_KEY", "").strip()
+    if key:
+        return key
+
+    if not DEBUG:
+        raise ImproperlyConfigured("SECRET_KEY must be set when DEBUG is False.")
+    new_key = get_random_secret_key()
+
+    if ENV_FILE.exists():
+        content = ENV_FILE.read_text(encoding="utf-8")
+        lines = content.splitlines()
+        replaced = False
+        for i, line in enumerate(lines):
+            if line.startswith("SECRET_KEY="):
+                lines[i] = f"SECRET_KEY={new_key}"
+                replaced = True
+                break
+        if not replaced:
+            lines.append(f"SECRET_KEY={new_key}")
+        ENV_FILE.write_text("\n".join(lines)+"\n", encoding="utf-8")
+    else:
+        ENV_FILE.write_text(f"SECRET_KEY={new_key}\n", encoding="utf-8")
+
+    os.environ["SECRET_KEY"] = new_key
+    return new_key
+
+# SECURITY WARNING: keep the secret key used in production secret!
+SECRET_KEY = load_or_create_secret_key()
 
 ALLOWED_HOSTS = ['127.0.0.1', 'localhost']
 
