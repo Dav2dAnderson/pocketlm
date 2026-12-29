@@ -6,21 +6,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f6f7f5">
     <title>PocketLM — your documents, understood</title>
-    <!-- Bump v=2 when deploying updated static assets to avoid stale cached files. -->
-    <link rel="stylesheet" href="{% static 'main/styles.css' %}?v=2">
-    <script type="module" src="{% static 'main/app.js' %}?v=2"></script>
+    <!-- Bump the version when deploying updated static assets to avoid stale cached files. -->
+    <script src="{% static 'main/theme.js' %}?v=1"></script>
+    <link rel="stylesheet" href="{% static 'main/styles.css' %}?v=9">
+    <link rel="stylesheet" href="{% static 'main/quiz.css' %}?v=6">
+    <script type="module" src="{% static 'main/app.js' %}?v=8"></script>
   </head>
   <body data-api-base-url="{{ api_base_url }}">
     <div class="app-shell">
       <aside class="sidebar">
         <a class="brand" href="/" aria-label="PocketLM home">
-          <span class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 32 32" fill="none">
-              <path d="M8 7.5h11.5L24 12v12.5H8z" />
-              <path d="M19.5 7.5V12H24M12 16h8M12 20h8" />
-            </svg>
-          </span>
-          <span class="brand-name">pocket<span>lm</span></span>
+          <img class="brand-logo brand-logo-light" src="{% static 'main/brand/pocketlm-logo.svg' %}" alt="" aria-hidden="true">
+          <img class="brand-logo brand-logo-dark" src="{% static 'main/brand/pocketlm-logo-dark.svg' %}" alt="" aria-hidden="true">
         </a>
 
         <div class="sidebar-label">YOUR LIBRARY</div>
@@ -74,41 +71,61 @@
             <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m6 3 5 5-5 5" /></svg>
             <span id="active-document-label" class="breadcrumb-active">Select a document</span>
           </div>
-          <div class="local-indicator"><span class="status-dot"></span> Local AI</div>
+          <div class="topbar-actions">
+            <div class="workspace-switcher" role="group" aria-label="Workspace view">
+              <button id="chat-tab" class="workspace-tab" type="button" aria-pressed="true" aria-controls="chat-messages">Chat</button>
+              <button id="quiz-tab" class="workspace-tab" type="button" aria-pressed="false" aria-controls="quiz-container" disabled>Quiz</button>
+            </div>
+            <button id="generate-quiz-btn" class="generate-quiz-button" type="button">Generate Quiz</button>
+            <div class="local-indicator"><span class="status-dot"></span> Local AI</div>
+            <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Switch to dark mode" title="Switch to dark mode">
+              <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5 8.5 8.5 0 1 0 20.5 15.5Z" />
+              </svg>
+              <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2m0 16v2m10-10h-2M4 12H2m17.07 7.07-1.42-1.42M6.35 6.35 4.93 4.93m14.14 0-1.42 1.42M6.35 17.65l-1.42 1.42" />
+              </svg>
+              <span class="visually-hidden">Toggle color theme</span>
+            </button>
+          </div>
         </header>
 
         <section id="workspace-content" class="conversation">
-          <div id="empty-state" class="empty-state">
-            <div class="empty-art" aria-hidden="true">
-              <span class="art-orbit orbit-one"></span>
-              <span class="art-orbit orbit-two"></span>
-              <span class="art-sparkle sparkle-one">✳</span>
-              <span class="art-sparkle sparkle-two">✦</span>
-              <span class="art-document">
-                <svg viewBox="0 0 48 56" fill="none">
-                  <path d="M8 3h21l11 11v38H8z" />
-                  <path d="M29 3v12h11M16 25h16M16 32h16M16 39h10" />
-                </svg>
-              </span>
-            </div>
-            <div class="eyebrow">A LITTLE CLARITY, ON DEMAND</div>
-            <h2>Your documents have<br>more to say.</h2>
-            <p>Choose a document from your library to start a<br class="desktop-break"> private conversation with its contents.</p>
-            <button class="text-button" id="browse-documents" type="button">
-              Explore your library <span aria-hidden="true">→</span>
-            </button>
-          </div>
-          <div id="active-state" class="active-state" hidden>
-            <div class="conversation-heading">
-              <div class="conversation-topline">
-                <div class="conversation-kicker"><span class="sparkle-small">✳</span> DOCUMENT CHAT</div>
-                <button id="clear-chat" class="clear-chat-button" type="button" hidden>Clear chat</button>
+          <div id="chat-messages" class="chat-view" role="region" aria-label="Chat history">
+            <div id="empty-state" class="empty-state">
+              <div class="empty-art" aria-hidden="true">
+                <span class="art-orbit orbit-one"></span>
+                <span class="art-orbit orbit-two"></span>
+                <span class="art-sparkle sparkle-one">✳</span>
+                <span class="art-sparkle sparkle-two">✦</span>
+                <span class="art-document">
+                  <svg viewBox="0 0 48 56" fill="none">
+                    <path d="M8 3h21l11 11v38H8z" />
+                    <path d="M29 3v12h11M16 25h16M16 32h16M16 39h10" />
+                  </svg>
+                </span>
               </div>
-              <h2 id="conversation-title"></h2>
-              <p>Answers are grounded in your document, not the open web.</p>
+              <div class="eyebrow">A LITTLE CLARITY, ON DEMAND</div>
+              <h2>Your documents have<br>more to say.</h2>
+              <p>Choose a document from your library to start a<br class="desktop-break"> private conversation with its contents.</p>
+              <button class="text-button" id="browse-documents" type="button">
+                Explore your library <span aria-hidden="true">→</span>
+              </button>
             </div>
-            <div id="message-list" class="message-list" aria-live="polite"></div>
+            <div id="active-state" class="active-state" hidden>
+              <div class="conversation-heading">
+                <div class="conversation-topline">
+                  <div class="conversation-kicker"><span class="sparkle-small">✳</span> DOCUMENT CHAT</div>
+                  <button id="clear-chat" class="clear-chat-button" type="button" hidden>Clear chat</button>
+                </div>
+                <h2 id="conversation-title"></h2>
+                <p>Answers are grounded in your document, not the open web.</p>
+              </div>
+              <div id="message-list" class="message-list" aria-live="polite"></div>
+            </div>
           </div>
+          <section id="quiz-container" class="quiz-panel" aria-label="Interactive quiz" hidden></section>
         </section>
 
         <footer class="composer-wrap">

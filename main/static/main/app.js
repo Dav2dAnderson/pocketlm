@@ -1,5 +1,6 @@
 import { ApiError, askDocument, errorHintForCode, listDocuments, uploadDocument } from "./api.js?v=2";
 import { renderMarkdown } from "./markdown.js?v=2";
+import { mountQuizWidget } from "./quiz.js?v=6";
 import {
   clearActiveDocumentId,
   clearChatHistory,
@@ -29,6 +30,12 @@ const elements = {
   fileInput: document.querySelector("#document-file"),
   selectedFile: document.querySelector("#selected-file"),
   activeDocumentLabel: document.querySelector("#active-document-label"),
+  chatTab: document.querySelector("#chat-tab"),
+  quizTab: document.querySelector("#quiz-tab"),
+  generateQuizButton: document.querySelector("#generate-quiz-btn"),
+  chatView: document.querySelector("#chat-messages"),
+  quizContainer: document.querySelector("#quiz-container"),
+  composerWrap: document.querySelector(".composer-wrap"),
   emptyState: document.querySelector("#empty-state"),
   activeState: document.querySelector("#active-state"),
   conversationTitle: document.querySelector("#conversation-title"),
@@ -221,7 +228,19 @@ function renderActiveDocument() {
   renderDocuments();
 }
 
+function setWorkspaceView(view) {
+  const isQuizView = view === "quiz";
+  elements.chatView.hidden = isQuizView;
+  elements.quizContainer.hidden = !isQuizView;
+  elements.composerWrap.hidden = isQuizView;
+  elements.chatTab.setAttribute("aria-pressed", String(!isQuizView));
+  elements.quizTab.setAttribute("aria-pressed", String(isQuizView));
+}
+
 function selectDocument(documentId) {
+  elements.quizContainer.replaceChildren();
+  elements.quizTab.disabled = true;
+  setWorkspaceView("chat");
   state.activeDocumentId = documentId;
   const persisted = loadChatHistory(documentId);
   const inMemory = getConversation(documentId);
@@ -359,6 +378,27 @@ elements.clearChatButton.addEventListener("click", () => {
   state.conversations.set(String(documentId), []);
   clearChatHistory(documentId);
   renderActiveDocument();
+});
+
+elements.chatTab.addEventListener("click", () => setWorkspaceView("chat"));
+elements.quizTab.addEventListener("click", () => setWorkspaceView("quiz"));
+elements.quizContainer.addEventListener("pocketlm:close-quiz", () => setWorkspaceView("chat"));
+
+elements.generateQuizButton.addEventListener("click", async () => {
+  const selectedDocumentId = state.activeDocumentId;
+  elements.quizTab.disabled = false;
+  setWorkspaceView("quiz");
+  if (selectedDocumentId === null || selectedDocumentId === undefined || selectedDocumentId === "") {
+    elements.quizContainer.textContent = "Select a document first.";
+    return;
+  }
+
+  elements.generateQuizButton.disabled = true;
+  try {
+    await mountQuizWidget(elements.quizContainer, selectedDocumentId);
+  } finally {
+    elements.generateQuizButton.disabled = false;
+  }
 });
 
 elements.browseDocuments.addEventListener("click", () => {

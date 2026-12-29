@@ -23,6 +23,13 @@ from .models import Document, DocumentChunk
 load_dotenv()
 
 
+def get_document_chunks(document_id: str, limit: int = 6) -> list[tuple[int, str]]:
+   qs = (
+      DocumentChunk.objects.filter(document_id=document_id).order_by("chunk_index")[:limit]
+   )
+   return [(row.chunk_index, row.content) for row in qs]
+
+
 def process_document(document_instance):
   file_path = document_instance.file.path
   ext = os.path.splitext(file_path)[1].lower()

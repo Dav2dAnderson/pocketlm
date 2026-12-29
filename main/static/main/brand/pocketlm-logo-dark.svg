@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 48" width="220" height="48" role="img" aria-label="PocketLM">
+  <path d="M16 7h11l7 7v14H16z" fill="#E3EDE8" stroke="#1D5C43" stroke-width="2.5" stroke-linejoin="round" />
+  <path d="M27 7v7h7" fill="none" stroke="#1D5C43" stroke-width="2.5" stroke-linejoin="round" />
+  <path d="M8 19l16 8 16-8v15.5a3 3 0 0 1-1.6 2.65L24 44l-14.4-6.85A3 3 0 0 1 8 34.5z" fill="#1D5C43" />
+  <text x="56" y="32" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="24" font-weight="700" letter-spacing="-0.02em" fill="#E7ECE8">PocketLM</text>
+</svg>
