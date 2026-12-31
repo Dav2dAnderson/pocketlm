@@ -9,6 +9,12 @@ PocketLM is a local-first document Q&A app. Django serves both the web interface
 
 ## Windows quick start
 
+On Windows, the installer can install missing prerequisites automatically:
+
+- If Python 3.12+ is missing, `install.bat` tries to install Python through `winget`.
+- If Ollama is missing, `install.bat` tries `winget` first, then downloads and launches the official Ollama installer.
+- If `winget` is unavailable or either installation fails, install Python 3.12+ or Ollama manually and rerun `install.bat`.
+
 1. Extract the project folder and open it in File Explorer.
 2. Double-click `install.bat`. It checks for Python and Ollama, attempts installation when either is missing, creates `myenv`, installs the requirements, creates `.env` from `.env.example` without replacing an existing `.env`, applies migrations, and downloads the default Ollama model.
 3. When installation finishes, double-click `PocketLM.bat`. It starts Ollama if needed, launches Django, and opens the app in your browser at [http://127.0.0.1:8000](http://127.0.0.1:8000).
