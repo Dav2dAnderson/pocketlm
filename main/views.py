@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.shortcuts import render
 from django.views.decorators.csrf import ensure_csrf_cookie
+import os
 
 from rest_framework import parsers, status, viewsets
 from rest_framework.decorators import action
@@ -38,6 +39,12 @@ class DocumentViewSet(viewsets.ModelViewSet):
             print("Chunk yaratildi")
         except Exception as e:
             raise ValidationError({"file": f"Chunklar yaratishda xatolik: {str(e)}"})
+
+    def perform_destroy(self, instance):
+        file_path = instance.file.path if instance.file else None
+        instance.hard_delete()
+        if file_path and os.path.isfile(file_path):
+            os.remove(file_path)
         
     @action(detail=True, methods=['post'])
     def ask(self, request, pk=None):

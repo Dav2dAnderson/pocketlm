@@ -65,9 +65,14 @@ button { color: inherit; }
 .count-badge { display: grid; min-width: 22px; height: 20px; padding: 0 5px; place-items: center; border-radius: 6px; background: var(--color-surface-hover); color: #858c87; font-size: 10px; font-weight: 600; }
 
 .document-list { display: grid; flex: 1 1 0; min-height: 0; align-content: start; gap: 3px; overflow-y: auto; overscroll-behavior: contain; scrollbar-color: #dfe6df transparent; scrollbar-width: thin; }
+.document-row { display: flex; min-width: 0; align-items: center; gap: 3px; }
 .document-item { display: flex; width: 100%; align-items: center; gap: 11px; padding: 10px 9px; border: 0; border-radius: 9px; background: transparent; text-align: left; cursor: pointer; transition: background .15s, color .15s; }
 .document-item:hover { background: var(--color-surface-muted); }
 .document-item.is-active { background: var(--color-accent-soft); }
+.document-delete { display: grid; width: 28px; height: 28px; flex: 0 0 28px; place-items: center; border: 0; border-radius: 7px; background: transparent; color: #a6aea8; cursor: pointer; opacity: 1; transition: background .15s, color .15s; }
+.document-delete:hover { background: #fff1ee; color: #a45f52; }
+.document-delete:focus-visible { outline: 2px solid #c98e82; outline-offset: 1px; }
+.document-delete svg { width: 15px; height: 15px; stroke: currentColor; stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
 .document-icon { display: grid; flex: 0 0 31px; height: 34px; place-items: center; border: 1px solid #e8ebe7; border-radius: 7px; background: var(--color-surface); }
 .document-icon svg { width: 16px; height: 18px; stroke: #8d9990; stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
 .is-active .document-icon { border-color: #dce8dd; }
@@ -242,6 +247,7 @@ kbd { padding: 2px 4px; border: 1px solid #e9ece8; border-radius: 3px; backgroun
   .sidebar-label, .sidebar-footnote, .library-empty, .list-loading { display: none; }
   .section-heading { padding: 13px 2px 7px; }
   .document-list { display: flex; flex: 0 0 auto; min-height: 0; max-height: 48px; gap: 5px; overflow-x: auto; overflow-y: hidden; padding-bottom: 2px; }
+  .document-row { flex: 0 0 auto; align-items: center; }
   .document-item { width: auto; min-width: 155px; padding: 7px; border: 1px solid #eef0ed; }
   .document-icon { flex-basis: 27px; height: 29px; }
   .document-date, .document-arrow { display: none; }
@@ -316,6 +322,7 @@ kbd { padding: 2px 4px; border: 1px solid #e9ece8; border-radius: 3px; backgroun
 :root[data-theme="dark"] .count-badge,
 :root[data-theme="dark"] .document-item:hover { background: var(--color-surface-hover); }
 :root[data-theme="dark"] .document-item.is-active { background: var(--color-accent-soft); }
+:root[data-theme="dark"] .document-delete:hover { background: #382723; color: #e0c0b8; }
 :root[data-theme="dark"] .document-icon { border-color: #374239; }
 :root[data-theme="dark"] .document-icon svg { stroke: #a0b3a3; }
 :root[data-theme="dark"] .is-active .document-icon { border-color: #405846; }

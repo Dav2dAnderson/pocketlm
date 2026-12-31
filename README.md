@@ -63,7 +63,7 @@ python -m pip install -r requirements.txt
 
    If you are using the existing `myenv` environment, activate `myenv` instead of `.venv`.
 
-4. Open [http://localhost:8000](http://localhost:8000) in your browser. Upload a TXT, PDF, or DOCX file, select it, and ask a question.
+4. Open [http://localhost:8000](http://localhost:8000) in your browser. Upload a TXT, PDF, or DOCX file, select it, and ask a question. Use the delete button beside a document in the library to remove the file and its chat history.
 
 Stop Django and Ollama with `Ctrl+C` in their respective terminals.
 

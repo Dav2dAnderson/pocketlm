@@ -91,6 +91,12 @@ export function uploadDocument(title, file) {
   return request("/api/documents/", { method: "POST", body });
 }
 
+export function deleteDocument(documentId) {
+  return request(`/api/documents/${encodeURIComponent(documentId)}/`, {
+    method: "DELETE",
+  });
+}
+
 export function askDocument(documentId, question) {
   return request(`/api/documents/${encodeURIComponent(documentId)}/ask/`, {
     method: "POST",

@@ -1,8 +1,8 @@
-import { ApiError, askDocument, errorHintForCode, listDocuments, uploadDocument } from "./api.js?v=2";
+import { ApiError, askDocument, deleteDocument, errorHintForCode, listDocuments, uploadDocument } from "./api.js?v=3";
 import { renderMarkdown } from "./markdown.js?v=2";
 import {
-  clearActiveDocumentId,
   clearChatHistory,
+  clearActiveDocumentId,
   loadActiveDocumentId,
   loadChatHistory,
   removeDeletedDocumentHistories,
@@ -89,6 +89,9 @@ function renderDocuments() {
   }
 
   state.documents.forEach((item) => {
+    const row = document.createElement("div");
+    row.className = "document-row";
+
     const button = document.createElement("button");
     button.type = "button";
     button.className = `document-item${String(item.id) === String(state.activeDocumentId) ? " is-active" : ""}`;
@@ -113,7 +116,17 @@ function renderDocuments() {
     arrow.textContent = "↗";
     button.append(icon, details, arrow);
     button.addEventListener("click", () => selectDocument(item.id));
-    elements.documentList.append(button);
+
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.className = "document-delete";
+    deleteButton.setAttribute("aria-label", `Delete ${item.title}`);
+    deleteButton.title = "Delete document";
+    deleteButton.innerHTML = '<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 4.5h9M6 4.5V3h4v1.5M5 6v6.5h6V6M7 7.5v3M9 7.5v3"/></svg>';
+    deleteButton.addEventListener("click", () => deleteDocumentAndChat(item.id, item.title));
+
+    row.append(button, deleteButton);
+    elements.documentList.append(row);
   });
 }
 
@@ -245,6 +258,34 @@ function showApiError(target, error) {
   code.textContent = apiError.code;
   target.append(message, code);
   target.hidden = false;
+}
+
+async function deleteDocumentAndChat(documentId, title) {
+  if (!window.confirm(`Delete "${title}" and its chat history?`)) return;
+  if (state.pendingDocumentIds.has(String(documentId))) return;
+
+  try {
+    await deleteDocument(documentId);
+  } catch (error) {
+    showApiError(elements.listError, error);
+    return;
+  }
+
+  const wasActive = String(state.activeDocumentId) === String(documentId);
+  state.documents = state.documents.filter((item) => String(item.id) !== String(documentId));
+  state.conversations.delete(String(documentId));
+  clearChatHistory(documentId);
+
+  if (wasActive) {
+    state.activeDocumentId = null;
+    clearActiveDocumentId();
+  }
+
+  if (wasActive && state.documents.length) {
+    selectDocument(state.documents[0].id);
+  } else {
+    renderActiveDocument();
+  }
 }
 
 async function loadDocuments() {
